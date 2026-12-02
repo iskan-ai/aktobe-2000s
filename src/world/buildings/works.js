@@ -108,8 +108,12 @@ export function buildBoilerHouse(ctx, { x, z, facing = 0, L = 20, D = 12, H = 7.
   return { toW, pipeOut: toW(-L / 2, D / 4), frontY: 0 };
 }
 
+/** Chimney tops registered for rising smoke plumes: { x, y, z, r }. */
+export const CHIMNEYS = [];
+
 /** A tapered red-brick chimney with two white bands and a steel ladder. */
 export function buildChimney(ctx, x, z, h, { r0 = 1.9, r1 = 1.05 } = {}) {
+  CHIMNEYS.push({ x, y: h + 1.4, z, r: r1 });
   const { batch, colliders } = ctx;
   batch.cyl(r0 + 0.4, 1.2, PAL.concrete, x, 0, z, { seg: 12 });
   batch.cyl(r0, h, 0xa5503a, x, 1.2, z, { rTop: r1, seg: 16 });

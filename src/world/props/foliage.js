@@ -42,6 +42,7 @@ const LEAF = {
   elm: { n: 95, len: [15, 22], wid: 0.7, twigs: 5, lumps: 6, tip: 1 },
   broad: { n: 46, len: [26, 38], wid: 0.75, twigs: 3, lumps: 5, tip: 1.15 },
   clipped: { n: 120, len: [12, 17], wid: 0.8, twigs: 0, lumps: 9, tip: 1 },
+  spruce: { conifer: true },
 };
 
 function leafShape(ctx, len, wid, tip) {
@@ -108,12 +109,70 @@ function drawCluster(ctx, x0, y0, S, spec, r) {
   ctx.restore();
 }
 
+function drawSpruceBough(ctx, x0, y0, S, r) {
+  const cx = x0 + S / 2, cy = y0 + S / 2;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x0, y0, S, S);
+  ctx.clip();
+  // 5-7 radiating conifer bough sprays per card so blue spruces read as soft layered needles
+  const sprays = r.int(5, 7);
+  for (let s = 0; s < sprays; s++) {
+    const a = (s / sprays) * Math.PI * 2 + r.range(-0.35, 0.35);
+    const len = S * r.range(0.32, 0.44);
+    const ex = cx + Math.cos(a) * len, ey = cy + Math.sin(a) * len;
+    // woody core stem
+    ctx.strokeStyle = 'rgb(138,136,132)';
+    ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(ex, ey);
+    ctx.stroke();
+    // dense needles fanning out along both sides of the spray
+    const steps = 18;
+    for (let k = 0; k <= steps; k++) {
+      const t = k / steps;
+      const sx = cx + (ex - cx) * t, sy = cy + (ey - cy) * t;
+      const nLen = (1 - t * 0.55) * S * r.range(0.08, 0.13);
+      for (const side of [-1, 1]) {
+        const na = a + side * r.range(0.55, 1.05);
+        const v = Math.min(255, Math.round(175 + t * 68 + (side > 0 ? 12 : -10) + r.range(-12, 12)));
+        ctx.strokeStyle = `rgb(${v},${v},${v})`;
+        ctx.lineWidth = r.range(2.4, 3.8);
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(sx + Math.cos(na) * nLen, sy + Math.sin(na) * nLen);
+        ctx.stroke();
+      }
+    }
+  }
+  // bright frosty centre needles so mipmaps never thin out
+  for (let i = 0; i < 28; i++) {
+    const a = r.range(0, Math.PI * 2), d = r.range(0, S * 0.14);
+    const nl = r.range(10, 22);
+    const v = Math.round(212 + r.range(-16, 36));
+    ctx.strokeStyle = `rgb(${v},${v},${v})`;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a) * d, cy + Math.sin(a) * d);
+    ctx.lineTo(cx + Math.cos(a) * (d + nl), cy + Math.sin(a) * (d + nl));
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 function leafTex(kind) {
   return cached('leaf|' + kind, () => canvasTex(512, 512, (ctx, w) => {
     const r = rngKit(kind.length * 31 + 7);
     ctx.clearRect(0, 0, w, w);
     const S = w / 2;
-    for (let i = 0; i < 4; i++) drawCluster(ctx, (i % 2) * S, Math.floor(i / 2) * S, S, LEAF[kind], r);
+    const spec = LEAF[kind];
+    for (let i = 0; i < 4; i++) {
+      const x0 = (i % 2) * S, y0 = Math.floor(i / 2) * S;
+      if (spec.conifer) drawSpruceBough(ctx, x0, y0, S, r);
+      else drawCluster(ctx, x0, y0, S, spec, r);
+    }
   }, { mips: true }));
 }
 

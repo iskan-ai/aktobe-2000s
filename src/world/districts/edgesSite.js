@@ -80,7 +80,7 @@ function boardTex() {
     ctx.fillRect(0, h * 0.62, w, h * 0.38);
     centerText(ctx, '«НҰР ҒАСЫР» ОРТАЛЫҚ МЕШІТІНІҢ ҚҰРЫЛЫСЫ', w / 2, h * 0.7, w * 0.92, 40, '#ffffff', { family: FONT.sans });
     centerText(ctx, 'СТРОИТЕЛЬСТВО ЦЕНТРАЛЬНОЙ МЕЧЕТИ «НУР ГАСЫР»', w / 2, h * 0.79, w * 0.92, 38, '#ffffff', { family: FONT.sans });
-    centerText(ctx, 'Құрылыс мерзімі / Срок строительства: 2007 – 2008', w / 2, h * 0.9, w * 0.8, 30, '#f2c230', { family: FONT.sans });
+    centerText(ctx, 'Құрылыс мерзімі / Срок строительства: 2006 – 2008', w / 2, h * 0.9, w * 0.8, 30, '#f2c230', { family: FONT.sans });
   }));
 }
 

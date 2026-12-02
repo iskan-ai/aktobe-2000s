@@ -454,7 +454,7 @@ export function windowAtlas() {
       }
     }, { mips: true });
     tex.anisotropy = 8;
-    const m = cel({ map: tex, bands: 3, grime: 0.02, dirt: 0.2, polygonOffset: 1, cache: false });
+    const m = cel({ map: tex, bands: 3, grime: 0.02, dirt: 0.2, gloss: 0.42, nightWindows: true, polygonOffset: 1, cache: false });
     m.userData.noShadow = true;
     return m;
   });
@@ -611,7 +611,7 @@ export function balconyGlassMaterial() {
         drawBalconyGlass(ctx, (i % 4) * CW, Math.floor(i / 4) * CH, CW, CH, r, i);
       }
     }, { mips: true });
-    const m = cel({ map: tex, bands: 3, grime: 0.02, dirt: 0, polygonOffset: 1, cache: false });
+    const m = cel({ map: tex, bands: 3, grime: 0.02, dirt: 0, gloss: 0.5, polygonOffset: 1, cache: false });
     m.userData.noShadow = true;
     return m;
   });

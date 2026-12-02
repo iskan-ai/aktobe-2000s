@@ -3,7 +3,27 @@ import { PAL } from '../../core/palette.js';
 import { rotXZ, rngKit } from '../../core/util.js';
 import { FONT, centerText } from '../../core/textures.js';
 import { KERB_H } from '../plan.js';
+import { clockSeconds, clockText } from '../../rail/layout.js';
 import { atlasQuad, addQuad, boardGeo, posterGeo, ATLAS } from './signs.js';
+
+const DIAPAZON_ISSUES = [
+  'Первая полоса: «Тенге держится на уровне 122. На рынке подорожала клубника.»',
+  'ЖКХ: «Жители 12-го микрорайона ждут горячую воду с 4 июня. В «Акбулаке» просят потерпеть до вторника.»',
+  'Спорт: «ФК «Актобе» обыграл «Тобол» 1:0! Готовьтесь к матчу с «Кайратом» 30 июня.»',
+  'Объявления: «Продам Audi 80 («бочка»), 1991 г., не бита, не крашена, сел и поехал. Торг у капота.»',
+  'Город: «На проспекте Абулхаир хана строят новую мечеть «Нур Гасыр» — обещают золотой купол.»',
+  'Объявления: «Меняю 2-комн. в Жилгородке на 3-комн. в 11 мкр с доплатой. Риэлторов не беспокоить.»',
+  'Погода: «Синоптики обещают +36 и западный ветер. Как обычно в июне.»',
+  'ТВ-программа: «Сегодня на Первом: «Поле чудес», затем «Бригада» (повтор).»',
+  'Объявления: «Спутниковые тарелки НТВ+ и Отау. Установка за 1 день, 200 каналов.»',
+  'Гороскоп: «Скорпионам не рекомендуется менять доллары до понедельника.»',
+];
+
+const EXCH_LINES = [
+  () => `USD ${RATES[0][1]} / ${RATES[0][2]} · EUR ${RATES[1][1]} / ${RATES[1][2]} · RUB ${RATES[2][1]} / ${RATES[2][2]}. You have no dollars.`,
+  () => 'Cashier through the glass: «Мелкие не берём, только 1996 год и новее, без печатей и сгибов.»',
+  () => 'Still no dollars. The cashier goes back to solving a crossword.',
+];
 
 /* ------------------------------------------------------------------ *
  * Kiosks and stalls of a 2007 pavement.
@@ -428,23 +448,29 @@ export function addBooth(ctx, x, z, yaw, opts = {}) {
   collide(o, 0, 0, W + 0.1, D + 0.1, H);
   if (kind === 'press') {
     interact(o, 0.3, 1.1, -D / 2 - 0.2, 0.9, 0.8, 0.5, 'Buy «Диапазон», the local paper · 50 ₸', (game) => {
+      const issue = DIAPAZON_ISSUES[shop(game).papers % DIAPAZON_ISSUES.length];
       buy(game, {
         price: 50, what: 'the newspaper', sound: 'paper',
-        toast: '«Диапазон»: the heat, the new mosque, and the tenge at 122.',
-        onBuy: (g) => { shop(g).papers++; },
+        toast: '«Диапазон» №24 (июнь 2007). Still smells of fresh print.',
+        onBuy: (g) => {
+          shop(g).papers++;
+          g.checklist?.mark('paper');
+          g.hud.sms('Газета «Диапазон»', issue, 6800);
+        },
       }, L(o, 0.3, 1.1, -D / 2));
     });
     interact(o, -W / 2 - 0.2, 1.1, 0.0, 0.5, 0.8, 0.9, 'Buy a Kazakhtelecom phone card · 250 ₸', (game) => {
       buy(game, {
         price: 250, what: 'a phone card', sound: 'paper',
-        toast: 'A Kazakhtelecom card, 50 units. The payphone by the stop takes it.',
+        toast: 'A Kazakhtelecom card, 50 units. Every number on posters around town works!',
         onBuy: (g) => { shop(g).phoneUnits += 50; },
       }, L(o, -W / 2, 1.1, 0));
     });
   } else {
+    let exchVisit = 0;
     interact(o, 0.5, 1.1, -D / 2 - 0.2, 0.9, 0.8, 0.5, 'Exchange booth · dollars', (game) => {
       game.audio.play('kioskWindow', { volume: 0.5 });
-      game.hud.flash(`USD ${RATES[0][1]} / ${RATES[0][2]} · EUR ${RATES[1][1]} / ${RATES[1][2]} · RUB ${RATES[2][1]} / ${RATES[2][2]}. You have no dollars.`, 3200);
+      game.hud.flash(EXCH_LINES[(exchVisit++) % EXCH_LINES.length](), 3400);
     });
   }
   return { hx: W / 2 + 0.2, hz: D / 2 + 0.3 };
@@ -578,25 +604,45 @@ export function addPayphone(ctx, x, z, yaw) {
 }
 
 let calling = false;
+let callIdx = 0;
+const PHONE_BOOK = [
+  { num: '546213', who: 'Дом · Home (54-62-13)', pitch: 1.25, say: () => 'Mum picks up: «Ужин в семь, не опаздывай! И хлеб не забудь, только корку не съешь.»' },
+  { num: '060',    who: 'Точное время · 060',    pitch: 1.1,  say: (g) => `Speaking clock: «Точное актюбинское время — ${clockText(clockSeconds(g))}. Пииип.»` },
+  { num: '551407', who: 'Аренда 12 мкр (55-14-07)', pitch: 0.9, say: () => '«Двушка, евроремонт... ну, обои в зале новые. Студентам не сдаём!»' },
+  { num: '055',    who: 'Такси «Тулпар» (055)',  pitch: 1.2,  say: () => '«Такси Тулпар! Белая Nexia подъедет через семь минут... ну, или пятнадцать.»' },
+  { num: '213380', who: 'Репетитор (21-33-80)',  pitch: 1.15, say: () => '«ЕНТ сдаёшь? Тетрадь 96 листов приноси, и не говори что формулы забыл.»' },
+  { num: '09',     who: 'Справочная · 09',       pitch: 1.3,  say: () => '«Справочная. Говорите фамилию. Нет, номер акима не даём.»' },
+  { num: '211706', who: 'Гараж (21-17-06)',      pitch: 0.82, say: () => '«Кирпичный, яма есть, погреб для банок. Течёт только в апреле!»' },
+  { num: '510266', who: 'Работа на рынке (51-02-66)', pitch: 0.95, say: () => '«Выход в семь утра, и зимой, и летом. Термос свой бери.»' },
+  { num: '214578', who: 'Участок (21-45-78)',    pitch: 0.85, say: () => '«Земля отличная! Фундамент ещё в 93-м залили, как гранит. Цена в долларах.»' },
+  { num: '220077', who: 'Алматы · Friend',       pitch: 1.0,  say: () => '«Алматы? Пробки на Аль-Фараби ужас. Как там Актобе, всё так же ветер?»' },
+  { num: '561800', who: 'Касса стадиона',        pitch: 0.92, say: () => '«Билеты на «Кайрат» ещё есть — на солнце, без навеса, 300 тенге.»' },
+  { num: '211001', who: 'Не туда попали',        pitch: 1.05, say: () => '«Алло, это баня?» — «Нет, это акимат... хотя почти.»' },
+];
+
 function callHome(game, at) {
   const st = shop(game);
   const pos = { x: at[0], y: at[1], z: at[2] };
   if (st.phoneUnits <= 0) {
     game.audio.play('click', { pos });
-    game.hud.flash('It takes Kazakhtelecom cards. The newspaper kiosk sells them.', 2600);
+    game.hud.flash('It takes Kazakhtelecom cards. The newspaper kiosk sells them (250 ₸).', 2800);
     return;
   }
   if (calling) return;
   calling = true;
+  const entry = PHONE_BOOK[(callIdx++) % PHONE_BOOK.length];
   st.phoneUnits = Math.max(0, st.phoneUnits - 3);
+  game.hud.flash(`Dialing ${entry.who}…`, 2200);
   game.audio.play('cardBeep', { pos });
-  setTimeout(() => game.audio.play('dialTone', { pos }), 300);
-  setTimeout(() => game.audio.play('dtmf', { pos, digits: '546213' }), 2000);
-  setTimeout(() => game.audio.play('ringback', { pos }), 3300);
+  setTimeout(() => game.audio.play('dialTone', { pos }), 250);
+  setTimeout(() => game.audio.play('dtmf', { pos, digits: entry.num }), 1400);
+  setTimeout(() => game.audio.play('ringback', { pos }), 2500);
   setTimeout(() => {
-    game.hud.flash(`Mum picks up: «Ужин в семь, не опаздывай!» · ${st.phoneUnits} units left`, 3400);
+    game.audio.play('phoneVoice', { pos, pitch: entry.pitch, volume: 0.9 });
+    game.hud.sms(entry.who, `${entry.say(game)} · ${st.phoneUnits} ед. осталось`, 6800);
+    game.checklist?.mark('payphone');
     calling = false;
-  }, 5200);
+  }, 4300);
 }
 
 /** Blue post box of Казпочта, on a post. */

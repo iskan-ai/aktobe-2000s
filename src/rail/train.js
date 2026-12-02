@@ -31,7 +31,7 @@ import {
 
 const HEADWAY = [150, 260];      // s between trains: each one shuts the crossing for about a minute
 const FIRST = 12;
-const CRUISE = { passenger: 15, freight: 16.5 };
+const CRUISE = { passenger: 15, freight: 19 };
 const DECEL = 0.45;
 const ACCEL = 0.4;
 const DWELL = [30, 60];
@@ -63,7 +63,7 @@ function compose(rng, kind) {
     const n = rng.int(10, 14);
     for (let i = 0; i < n; i++) cars.push({ type: rng.chance(0.12) ? odd : main, flip: false });
   } else {
-    const n = rng.int(30, 50) + 2;
+    const n = rng.int(16, 26) + 2;
     while (cars.length < n) {
       const type = rng.weighted([['gondola', 4], ['tank', 3], ['hopper', 2], ['boxcar', 2]]);
       const run = rng.int(3, 10);
@@ -283,6 +283,12 @@ export function createRail(game) {
       if (tr.stop && eta(tr, (tr.stop.head - tr.head) * tr.dir) < 40) {
         once('chime', () => sound('chime', { x: PLATFORM_MID, y: 5, z: PLATFORM.z0 + 3 }, { volume: 1 }));
       }
+      if (tr.stop && tr.v > 0.6 && tr.v < 9.5) {
+        once('squeal', () => game.audio.play('brakeSqueal', { pos: { x: tr.head - tr.dir * 8, y: 1.5, z: tr.z }, maxDist: 180, volume: 0.7 }));
+      }
+      if (tr.state === 'dwell') {
+        once('airhiss', () => game.audio.play('airBrake', { pos: { x: tr.head - tr.dir * 10, y: 1.2, z: tr.z }, maxDist: 140, volume: 0.65 }));
+      }
     }
     if (tr.departed) once('depart', () => horn(tr, [['high', 0.35], ['low', 0.9]]));
     // somebody on the line ahead: keep blowing
@@ -297,17 +303,25 @@ export function createRail(game) {
     tr.engine.set({ pos: { x: tr.head - tr.dir * 12, y: 4, z: tr.z }, rate, volume: 1 });
   }
 
-  /** A moving train shoves you clear rather than carrying you along. */
+  /** A moving train shoves you (or your VAZ-2107) clear rather than clipping through. */
   function jumpClear(tr) {
-    if (game.controller || tr.v < 0.5) return;
-    const p = game.player.pos;
+    if (tr.v < 0.5) return;
+    const inCar = game.car?.active;
+    if (game.controller && !inCar) return;
+    const p = inCar ? game.car.pos : game.player.pos;
     if (!atTrackLevel(p)) return;
-    if (Math.abs(p.z - tr.z) > BODY.loco_green[0] + 0.4) return;
+    if (Math.abs(p.z - tr.z) > BODY.loco_green[0] + (inCar ? 1.4 : 0.4)) return;
     const front = tr.head + tr.dir * 0.8, back = tailOf(tr);
     if ((p.x - back) * tr.dir < 0 || (p.x - front) * tr.dir > 0) return;
     const side = p.z < tr.z ? -1 : 1;
-    game.player.placeAt(p.x, tr.z + side * 3.0, game.player.yaw, game.player.pitch);
-    game.hud.flash('Осторожно, поезд! You jump clear just in time.', 2200);
+    if (inCar && game.car.shoveTo) {
+      game.car.shoveTo(p.x, tr.z + side * 4.8);
+      game.audio.play('thud', { volume: 0.9 });
+      game.hud.flash('Осторожно, поезд! The 2TE10M nearly took your bumper!', 2600);
+    } else if (!game.controller) {
+      game.player.placeAt(p.x, tr.z + side * 3.0, game.player.yaw, game.player.pitch);
+      game.hud.flash('Осторожно, поезд! You jump clear just in time.', 2200);
+    }
   }
 
   function pump(dt) {

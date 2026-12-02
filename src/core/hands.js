@@ -129,6 +129,7 @@ export function createHands(game, { bins = [] } = {}) {
           s.anim = null;
           if (s.bites >= s.def.bites) {
             game.hud.flash(s.def.done, 2600);
+            game.checklist?.onEat();
             if (!s.def.empty) { clear(); return; }
           }
         }

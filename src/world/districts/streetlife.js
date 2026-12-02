@@ -52,6 +52,21 @@ const QUADRANTS = [['N', 'E', 1, -1], ['N', 'W', -1, -1], ['S', 'E', 1, 1], ['S'
  * What the kiosks sell
  * ------------------------------------------------------------------ */
 
+const TURBO_INSERTS = [
+  'Lamborghini Countach №51',
+  'Ferrari Testarossa №72',
+  'Porsche 959 №119',
+  'Vector W8 Twin Turbo №261',
+  'Bugatti EB110 №308',
+  'Aston Martin Lagonda №84',
+  'Jaguar XJ220 №244',
+  'McLaren F1 №295',
+  'Lotus Esprit Turbo №137',
+  'Ferrari F40 №190',
+  'BMW 850i №212',
+  'Mercedes-Benz 500SL №164',
+];
+
 const ITEMS = {
   kcell: {
     label: "K'Cell top-up card", price: 500, what: 'a top-up card', sound: 'paper',
@@ -80,7 +95,21 @@ const ITEMS = {
   },
   turbo: {
     label: '«Turbo» chewing gum', price: 15, what: 'chewing gum', sound: 'paper', hold: 'turbo',
-    toast: 'Turbo gum. The insert is a Lamborghini Countach. Keep it.',
+    toast: 'Turbo gum — unwrapping the insert...',
+    onBuy: (g) => {
+      const pool = g.checklist?.turboInserts || new Set();
+      const pick = TURBO_INSERTS[Math.floor(Math.random() * TURBO_INSERTS.length)];
+      const dup = pool.has(pick);
+      pool.add(pick);
+      setTimeout(() => {
+        g.hud.flash(
+          dup
+            ? `Duplicate Turbo insert: ${pick} (${pool.size}/${TURBO_INSERTS.length}). Trade it at school!`
+            : `New Turbo insert: ${pick}! (${pool.size}/${TURBO_INSERTS.length} collected)`,
+          3400
+        );
+      }, 350);
+    },
   },
   belyash: {
     label: 'A hot belyash', price: 50, what: 'a belyash', sound: 'paper', hold: 'belyash',

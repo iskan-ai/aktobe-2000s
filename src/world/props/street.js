@@ -14,6 +14,12 @@ function at(ox, oz, lx, lz, yaw) {
 }
 
 /**
+ * Every streetlamp luminaire placed, for dusk/night volumetric light cones
+ * and ground light pools: { x, y, z, groundY }.
+ */
+export const LAMP_HEADS = [];
+
+/**
  * Soviet street light: a tapered grey concrete pole with a steel arm
  * reaching out over the road and a "cobra head" luminaire.
  * `facing` is the direction the arm reaches.
@@ -35,6 +41,7 @@ export function addLamp(batch, x, z, facing, { y = 0, height = 9.5, double = fal
     const hx = x + dx * (reach + 0.35), hz = z + dz * (reach + 0.35);
     batch.box(0.34, 0.16, 0.8, PAL.metalGrey, hx, top + 0.18, hz, { ry: f, rx: 0.08 });
     batch.box(0.26, 0.04, 0.6, 0xf3ecd4, hx, top + 0.15, hz, { ry: f, rx: 0.08, mat: 'glow' });
+    LAMP_HEADS.push({ x: hx, y: top + 0.14, z: hz, groundY: y });
   }
 }
 

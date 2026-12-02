@@ -552,6 +552,40 @@ function containers(ctx, rng) {
     for (let k = 0; k < uv.count; k++) uv.setY(k, v0 + uv.getY(k) * (v1 - v0));
     const p = frame(x, z, ry)(0, -1.27);
     ctx.batch.add(g, { mat, color: null, matrix: mtx(p[0], 2.94, p[1], ry + Math.PI), cast: false });
+    // Interactive 2007 Aktobe bazaar container experiences!
+    const ru = names[i % names.length][1];
+    if (ru === 'КАССЕТЫ, ДИСКИ') {
+      ctx.interact({
+        x: x - 1.5, y: 1.2, z, w: 1.4, h: 2.0, d: 3.4,
+        label: 'Buy pirated «10 в 1» DVD/MP3 disc · 250 ₸',
+        action: (game) => {
+          if (!game.pay(250, 'a 10-in-1 DVD')) return;
+          game.audio.play('paper', { pos: { x, y: 1.2, z } });
+          game.checklist?.mark('bazaar');
+          game.hud.sms('Базар · Диски 10 в 1', 'Пираты Карибского моря 3 (экранка, слышно как кто-то кашляет), Шрек 3 + 200 хитов MP3! Unlocked on your Lada radio (press B in car).', 7200);
+          game.radio?.setStation(5);
+        },
+      });
+    } else if (ru === 'ОДЕЖДА') {
+      ctx.interact({
+        x: x - 1.5, y: 1.2, z, w: 1.4, h: 2.0, d: 3.4,
+        label: 'Try on jeans on a piece of cardboard behind the curtain',
+        action: (game) => {
+          game.audio.play('rustle', { pos: { x, y: 1.2, z } });
+          game.checklist?.mark('bazaar');
+          game.hud.flash('«Как на тебя шили! Бери, Турция, скидку сделаю как родному!»', 3600);
+        },
+      });
+    } else if (ru === 'РЕМОНТ ЧАСОВ') {
+      ctx.interact({
+        x: x - 1.5, y: 1.2, z, w: 1.4, h: 2.0, d: 3.4,
+        label: 'Watch repair · Сағат жөндеу',
+        action: (game) => {
+          game.audio.play('click', { pos: { x, y: 1.2, z } });
+          game.hud.flash('The watchmaker peers through his loupe: «Батарейка 150 тг, ещё три года пройдёт.»', 3200);
+        },
+      });
+    }
   });
 }
 

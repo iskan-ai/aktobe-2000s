@@ -29,14 +29,17 @@ npm run dev        # then open http://127.0.0.1:5188
 | Key | What it does |
 |---|---|
 | WASD or arrows | walk, or drive |
-| Shift | run |
-| Space | jump (about half a metre: onto a bench, over a low wall) |
+| Shift | run (or handbrake in the car) |
+| Space | jump (about half a metre: onto a bench, over a low wall) · horn in the car |
 | Mouse | look (click the page to capture the mouse) |
-| E | use, buy, board, get in or out, request a stop, drop an empty in a bin |
+| E | use, buy, board, get in or out, talk to locals, drop an empty in a bin |
 | Click or F | take a bite or a sip of what you are holding |
 | V | call your car (a VAZ-2107): it appears a few metres in front of you |
 | F | in the car: switch the camera, chase or driver's seat |
-| Space | in the car: horn |
+| B | in the car: switch FM radio / cassette stations |
+| L | in the car: toggle headlights (auto-on at dusk/night) |
+| Q / Z / X | in the car: left / right indicator and hazard lights |
+| K | cycle time of day (June evening · steppe sunset · twilight · night · afternoon) |
 | T | map |
 | M | sound on or off |
 | R | back to the start |
@@ -121,14 +124,9 @@ npm run dev        # then open http://127.0.0.1:5188
 
 ## Known limits
 
-- The town has no pedestrians. People appear only as drivers and
-  passengers.
-- When the barriers close, queues on пр. Санкибай батыра can wait about a
-  minute.
-- The blue spruces still use the older faceted style.
 - The airport runway runs east to west. The real one is 12/30.
 - Some period details are best guesses and marked so in the code: the
   Moldagulova pose, the stadium poster's match date and the 2007 prices.
-- Headless Chrome on an Apple M5 Mac renders 1080p at about 200 to 300 fps.
-  A slower laptop with integrated graphics is untested. The game lowers its
+- Headless Chrome renders 1080p at ~60–95 fps with SSAO, HDR bloom,
+  crepuscular sun shafts, and dynamic time-of-day. The game lowers its
   render scale on its own if the frame rate drops.

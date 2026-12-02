@@ -616,7 +616,7 @@ export function buildBlock(ctx, spec) {
       x: door[0], y: floor0 + 1.1, z: door[1], w: 1.4, h: 2.2, d: 0.7, ry: facing,
       label: `Open podyezd ${s + 1} (подъезд)`,
       action: (game) => {
-        game.audio.play('deny', { pos: { x: door[0], y: floor0 + 1.2, z: door[1] } });
+        game.audio.play('intercomBeep', { pos: { x: door[0], y: floor0 + 1.2, z: door[1] } });
         game.hud.flash(`Code lock beeps: «Кодты теріңіз / Наберите код». ${note}`, 3400);
       },
     });

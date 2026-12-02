@@ -41,7 +41,7 @@ function facadeTex() {
 
 let facadeMat = null;
 const facade = () => {
-  if (!facadeMat) facadeMat = cel({ map: facadeTex(), vertexColors: true, cache: false, grime: 0, dirt: 0, bands: 3 });
+  if (!facadeMat) facadeMat = cel({ map: facadeTex(), vertexColors: true, cache: false, grime: 0, dirt: 0, bands: 3, nightWindows: true });
   return facadeMat;
 };
 

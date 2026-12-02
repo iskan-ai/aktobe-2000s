@@ -23,14 +23,14 @@ import './sounds.js';
  * airframe; game.flights.state() says where it is.
  * ------------------------------------------------------------------ */
 
-/** The June 2007 fleet through Aktobe. Flight numbers and routes are flavour. */
+/** The June 2007 fleet through Aktobe. Kazakhstan used UN- registrations until Jan 2008. */
 const FLEET = [
   { type: 'b757', liv: 'airAstana', reg: 'P4-EAS', flight: 'KC 941', city: 'Алматы' },
-  { type: 'tu134', liv: 'euroAsia', reg: 'UP-T3406', flight: '5B 322', city: 'Москва' },
-  { type: 'an24', liv: 'scat', reg: 'UP-AN428', flight: 'DV 708', city: 'Уральск' },
+  { type: 'tu134', liv: 'euroAsia', reg: 'UN-T3406', flight: '5B 322', city: 'Москва' },
+  { type: 'an24', liv: 'scat', reg: 'UN-AN428', flight: 'DV 708', city: 'Уральск' },
   { type: 'f50', liv: 'airAstana', reg: 'P4-HAR', flight: 'KC 915', city: 'Атырау' },
-  { type: 'yak42', liv: 'scat', reg: 'UP-Y4204', flight: 'DV 721', city: 'Шымкент' },
-  { type: 'b737', liv: 'starline', reg: 'UP-B3703', flight: 'SL 103', city: 'Астана' },
+  { type: 'yak42', liv: 'scat', reg: 'UN-Y4204', flight: 'DV 721', city: 'Шымкент' },
+  { type: 'b737', liv: 'starline', reg: 'UN-B3703', flight: 'SL 103', city: 'Астана' },
 ];
 
 const FIRST = 35;                 // seconds before the first movement

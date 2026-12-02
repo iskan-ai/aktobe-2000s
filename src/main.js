@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { PAL } from './core/palette.js';
 import { Pipeline } from './core/post.js';
-import { buildSky, SUN_DIR } from './core/sky.js';
+import { buildSky } from './core/sky.js';
+import { GLOBAL_UNIFORMS } from './core/toon.js';
+import { createTimeOfDayState, evalTimeOfDay, TOD_PRESETS } from './core/timeOfDay.js';
 import { Input } from './core/input.js';
 import { Player } from './core/player.js';
 import { createHud } from './core/hud.js';
@@ -9,7 +11,7 @@ import { createAudio } from './core/audio.js';
 import { buildWorld } from './world/index.js';
 import { BINS } from './world/props/street.js';
 import { createHands } from './core/hands.js';
-import { SPAWN, onCarriageway } from './world/plan.js';
+import { SPAWN, BLOCKS, RAIL, onCarriageway, onStreet } from './world/plan.js';
 import { SYSTEMS } from './systems.js';
 
 /* ------------------------------------------------------------------ *
@@ -51,14 +53,14 @@ const camera = new THREE.PerspectiveCamera(56, 1, 0.15, 1600);
 camera.rotation.order = 'YXZ';
 
 /* --------------------------------- light --------------------------------- */
-const SHADOW_HALF = 62;
+const SHADOW_HALF = 74;
 const sun = new THREE.DirectionalLight(PAL.sun, 2.35);
 sun.castShadow = true;
 sun.shadow.mapSize.set(4096, 4096);
-Object.assign(sun.shadow.camera, { left: -SHADOW_HALF, right: SHADOW_HALF, top: SHADOW_HALF, bottom: -SHADOW_HALF, near: 1, far: 400 });
-sun.shadow.bias = -0.0003;
-sun.shadow.normalBias = 0.04;
-sun.shadow.radius = 2;
+Object.assign(sun.shadow.camera, { left: -SHADOW_HALF, right: SHADOW_HALF, top: SHADOW_HALF, bottom: -SHADOW_HALF, near: 1, far: 420 });
+sun.shadow.bias = -0.00045;
+sun.shadow.normalBias = 0.055;
+sun.shadow.radius = 2.2;
 scene.add(sun, sun.target);
 
 const fill = new THREE.DirectionalLight(PAL.fill, 0.95);
@@ -76,8 +78,13 @@ const input = new Input(canvas);
 const hud = createHud({ volume: 0.5 });
 const audio = createAudio({ volume: 0.5 });
 
+const tod = createTimeOfDayState();
+let todHour = 18.75;
+let todPreset = 0;
+const TOD_RATE = 1 / 600; // 1 in-game hour per 10 real minutes: gentle sunset drift
+
 const game = {
-  scene, camera, renderer, input, hud, audio, sun,
+  scene, camera, renderer, input, hud, audio, sun, tod,
   player: null, world: null, controller: null,
   time: 0,
   wallet: 1500,
@@ -113,8 +120,15 @@ game.player = player;
 player.setSpawn(SPAWN.x, SPAWN.z, SPAWN.yaw, SPAWN.pitch);
 player.onStep = (speed) => {
   const p = player.pos;
-  const hard = p.y > 0.05 || onCarriageway(p.x, p.z);
-  audio.play('step', { volume: Math.min(1, speed / 5) * 0.5, soft: !hard });
+  let surface = 'asphalt';
+  if (p.y > 2.2 && Math.abs(p.z - (RAIL.corridor[0] + RAIL.corridor[1]) / 2) < 18) surface = 'metal';
+  else if (onCarriageway(p.x, p.z)) surface = 'asphalt';
+  else if (p.x >= BLOCKS.square.x0 && p.x <= BLOCKS.square.x1 && p.z >= BLOCKS.square.z0 && p.z <= 80) surface = 'slab';
+  else if (p.x >= BLOCKS.stadium.x0 && p.x <= BLOCKS.stadium.x1 && p.z >= BLOCKS.stadium.z0 && p.y < 0.25) surface = 'grass';
+  else if (p.x >= BLOCKS.privateSector.x0 && p.x <= BLOCKS.privateSector.x1 && p.z >= BLOCKS.privateSector.z0 && p.z <= BLOCKS.privateSector.z1) surface = 'dirt';
+  else if (!onStreet(p.x, p.z) && p.y <= 0.06) surface = 'grass';
+  else if (p.y > 0.05) surface = 'slab';
+  audio.play('step', { volume: Math.min(1, speed / 5) * 0.52, surface });
 };
 player.onLand = (impact) => audio.play('land', { volume: Math.min(1, impact / 5) });
 
@@ -137,7 +151,7 @@ for (const S of SYSTEMS) {
 }
 
 hud.setWallet(game.wallet);
-hud.setHint('<b>WASD</b> walk · <b>Shift</b> run · <b>Space</b> jump · <b>E</b> use · <b>V</b> call your car · <b>T</b> map · <b>M</b> sound · <b>Esc</b> pause');
+hud.setHint('<b>WASD</b> walk · <b>Shift</b> run · <b>Space</b> jump · <b>E</b> use · <b>V</b> call your car · <b>K</b> time of day · <b>T</b> map · <b>M</b> sound · <b>Esc</b> pause');
 
 hud.onStart = () => {
   audio.start();
@@ -147,7 +161,7 @@ hud.onVolume = (v) => audio.setVolume(v);
 let welcomed = false;
 input.onLockChange = (locked) => {
   // pausing: the postcard shows the view you just left
-  if (!locked && welcomed) hud.setPausePhoto(snapshot());
+  if (!locked && welcomed) hud.setPausePhoto(snapshot(), game.checklist?.summaryText() || '');
   hud.setLocked(locked);
   if (locked && !welcomed) {
     welcomed = true;
@@ -192,7 +206,14 @@ input.on('KeyC', (e) => {
 });
 input.on('KeyO', () => { pipeline.enabled.ink = !pipeline.enabled.ink; });
 input.on('KeyG', () => { pipeline.enabled.grade = !pipeline.enabled.grade; });
-input.allowUnlocked = (code) => DEV && ['KeyO', 'KeyG'].includes(code);
+input.on('KeyK', () => {
+  todPreset = (todPreset + 1) % TOD_PRESETS.length;
+  const p = TOD_PRESETS[todPreset];
+  todHour = p.hour;
+  applyTimeOfDay(0);
+  hud.flash(p.label, 2200);
+});
+input.allowUnlocked = (code) => DEV && ['KeyO', 'KeyG', 'KeyK'].includes(code);
 
 /* ------------------------------- pipeline ------------------------------- */
 const pipeline = new Pipeline(renderer, scene, camera);
@@ -208,6 +229,29 @@ resize();
 /* ------------------------------- lighting follow ------------------------------- */
 const _fwd = new THREE.Vector3();
 const _center = new THREE.Vector3();
+function applyTimeOfDay(dt = 0) {
+  evalTimeOfDay(todHour, tod);
+  sun.color.copy(tod.sun);
+  sun.intensity = tod.sunInt;
+  fill.color.copy(tod.fill);
+  fill.intensity = tod.fillInt;
+  bounce.color.copy(tod.bounce);
+  bounce.intensity = tod.bounceInt;
+  hemi.color.copy(tod.hemiSky);
+  hemi.groundColor.copy(tod.hemiGround);
+  hemi.intensity = tod.hemiInt;
+  scene.fog.color.copy(tod.fog);
+  renderer.setClearColor(tod.fog, 1);
+
+  GLOBAL_UNIFORMS.uNight.value = tod.night;
+  GLOBAL_UNIFORMS.uTime.value = game.time;
+  GLOBAL_UNIFORMS.uShadowTintGlobal.value.copy(tod.shadowTint);
+  GLOBAL_UNIFORMS.uSkyReflect.value.copy(tod.skyMid);
+
+  sky.applyTime(tod, dt, game.time);
+  pipeline.applyTime(tod);
+}
+
 function placeLights() {
   camera.getWorldDirection(_fwd);
   _fwd.y = 0;
@@ -220,12 +264,13 @@ function placeLights() {
   _center.z = Math.round(_center.z / texel) * texel;
   _center.y = 0;
   sun.target.position.copy(_center);
-  sun.position.copy(_center).addScaledVector(SUN_DIR, 200);
+  sun.position.copy(_center).addScaledVector(tod.lightDir, 210);
   fill.target.position.copy(_center);
   fill.position.copy(_center).addScaledVector(FILL_DIR, 100);
   bounce.target.position.copy(_center);
   bounce.position.copy(_center).addScaledVector(BOUNCE_DIR, -100);
 }
+applyTimeOfDay(0);
 
 /* ------------------------------- the postcard ------------------------------- */
 /* Views of the town rendered for the title card, once it has had a few
@@ -299,6 +344,8 @@ function autoQuality(rawDt) {
 
 function step(dt) {
   game.time += dt;
+  todHour = (todHour + dt * TOD_RATE) % 24;
+  applyTimeOfDay(dt);
   if (!freeCam) {
     if (game.controller) game.controller.update(dt);
     else player.update(dt);
@@ -306,7 +353,7 @@ function step(dt) {
   world.update(dt);
   for (const s of systems) s.update?.(dt);
   hands.update(dt);
-  audio.update(dt, camera);
+  audio.update(dt, camera, tod.night);
 }
 
 let devHold = false;   // dev: stop the clock so a screenshot catches one moment
@@ -381,6 +428,12 @@ window.__city = {
     sky.follow(camera);
     placeLights();
     pipeline.render(game.time);
+  },
+  /** Set time of day in hours (0..24), e.g. 18.75 evening, 20.4 sunset, 21.6 twilight. */
+  setTime(hour) {
+    todHour = ((hour % 24) + 24) % 24;
+    applyTimeOfDay(0);
+    if (game.nightLights) game.nightLights.update();
   },
   stats() {
     return { ...world.stats, ...pipeline.sceneInfo, colliders: world.colliders.all.length };

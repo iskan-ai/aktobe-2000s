@@ -309,14 +309,18 @@ export function posterGeo(anySeed, w = 0.42, h = 0.6) {
   const seed = ((Math.round(anySeed) % POSTER_VARIANTS) + POSTER_VARIANTS) % POSTER_VARIANTS;
   const r = rngKit(seed * 7919 + 13);
   const kinds = [
-    ['СДАЮ КВАРТИРУ', '2-комн., 12 мкр', 'тел. 55-14-07'],
-    ['РЕПЕТИТОР', 'математика, физика', 'тел. 21-33-80'],
-    ['КУПЛЮ', 'золото, серебро', 'дорого'],
-    ['КОМПЬЮТЕРНЫЙ КЛУБ', 'Counter-Strike 1.6', '100 тг/час'],
-    ['ПЕРЕВОЗКИ', 'Газель, грузчики', 'тел. 8-701-...'],
-    ['ПРОДАЮ', 'ВАЗ-2106, 1989 г.', 'в хор. сост.'],
-    ['ЦИРК!', 'только 3 дня', 'Центр. стадион'],
-    ['ЖҰМЫС / РАБОТА', 'на рынок, продавец', 'тел. 51-02-66'],
+    ['СДАЮ КВАРТИРУ', '2-комн., 12 мкр', 'тел. 55-14-07', '55-14-07'],
+    ['РЕПЕТИТОР', 'математика, физика', 'тел. 21-33-80', '21-33-80'],
+    ['КУПЛЮ ВОЛОСЫ', 'ДОРОГО!', 'тел. 55-14-07', '55-14-07'],
+    ['КОМПЬЮТЕРНЫЙ КЛУБ', 'Counter-Strike 1.6', '100 тг/час', '51-02-66'],
+    ['ПЕРЕВОЗКИ', 'Газель, грузчики', 'тел. 8-701-...', '21-17-06'],
+    ['СРОЧНО! AUDI 80', '«бочка», не бита', 'не крашена!', '21-17-06'],
+    ['ЦИРК!', 'только 3 дня', 'Центр. стадион', '56-18-00'],
+    ['ЖҰМЫС / РАБОТА', 'на рынок, продавец', 'тел. 51-02-66', '51-02-66'],
+    ['ПРОДАМ NOKIA 3310', 'оригинал, батарея', 'держит неделю', '54-62-13'],
+    ['РЕМОНТ ХОЛОД-КОВ', 'на дому, выезд', 'бесплатно', '21-45-78'],
+    ['ГАДАЛКА АЙГУЛЬ', 'сниму порчу', '100% гарантия', '55-14-07'],
+    ['ИНТЕРНЕТ КАРТЫ', 'Қазақтелеком', 'Dial-Up · 56k', '060'],
   ];
   const k = r.pick(kinds);
   const bg = r.pick(['#f4f0e0', '#fbe79a', '#d8ecf6', '#f7d0c8', '#ffffff']);
@@ -328,7 +332,7 @@ export function posterGeo(anySeed, w = 0.42, h = 0.6) {
     centerText(c, k[0], pw / 2, ph * 0.18, pw * 0.9, ph * 0.12, '#222', { family: FONT.narrow });
     centerText(c, k[1], pw / 2, ph * 0.4, pw * 0.9, ph * 0.08, '#333', { family: FONT.sans, weight: 'normal' });
     centerText(c, k[2], pw / 2, ph * 0.56, pw * 0.9, ph * 0.08, '#333', { family: FONT.sans, weight: 'normal' });
-    // tear-off phone tabs along the bottom
+    // tear-off phone tabs along the bottom (real dialable numbers!)
     c.strokeStyle = '#555';
     c.lineWidth = 1;
     const n = 7;
@@ -340,7 +344,7 @@ export function posterGeo(anySeed, w = 0.42, h = 0.6) {
       c.translate(x + pw / n / 2, ph * 0.86);
       c.rotate(-Math.PI / 2);
       c.fillStyle = '#333';
-      fitFont(c, '55-14-07', ph * 0.26, pw / n * 0.6, FONT.sans, 'normal');
+      fitFont(c, k[3] || '55-14-07', ph * 0.26, pw / n * 0.6, FONT.sans, 'normal');
       c.textAlign = 'center';
       c.textBaseline = 'middle';
       c.fillText('55-14-07', 0, 0);

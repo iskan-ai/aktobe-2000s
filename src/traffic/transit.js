@@ -123,6 +123,13 @@ export function createTransit(game) {
     state.boardedAt = game.time;
     v.holdDoors = false;
     game.setController(controller);
+    game.audio.setInterior(true);
+    if (v.kind === 'marshrutka' && game.radio) {
+      // Every Aktobe marshrutka has Shanson FM playing softly up front
+      if (game.radio.station.id === 'off') game.radio.setStation(2);
+      game.radio.setActive(true, { volume: 0.11 });
+    }
+    game.checklist?.mark('transit');
     const next = nextStopName(v);
     const title = { marshrutka: 'Маршрутка', trolleybus: 'Троллейбус' }[v.route.kind] || 'Автобус';
     game.hud.sms(`${title} №${v.route.label}`,
@@ -148,6 +155,8 @@ export function createTransit(game) {
       for (const c of near) if (pushCircle(q, 0.3, c, 0)) { blocked = true; break; }
       if (blocked && i < v.model.doorPos.length - 1) continue;
       state.riding = null;
+      game.audio.setInterior(false);
+      game.radio?.setActive(false);
       game.player.placeAt(q.x, q.z, v.heading + state.lookYaw, 0);
       game.setController(null);
       game.hud.flash('Вы вышли · you got off');
@@ -216,7 +225,10 @@ export function createTransit(game) {
       if (state.wantOff) return v.kind === 'marshrutka' ? 'pulling over…' : 'getting off at the next stop';
       return v.kind === 'marshrutka' ? 'E · «Остановите здесь!»' : 'E · request the next stop';
     },
-    exit() {},
+    exit() {
+      game.audio.setInterior(false);
+      game.radio?.setActive(false);
+    },
   };
 
   return {

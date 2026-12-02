@@ -145,10 +145,18 @@ function carPark(ctx) {
     ctx.parking.push({ x, z: PARKING.z0 + 3, ry: 0, chance: rng.chance(0.5) ? 0.75 : 0.25 });
     ctx.parking.push({ x, z: PARKING.z1 - 3, ry: Math.PI, chance: 0.4 });
   }
-  // at the players' entrance, north end of the main stand: the midibus
-  // the team travels in, and the club's minibus
-  ctx.parking.push({ x: 27.2, z: 226, ry: 0, kind: 'county' });
+  // at the players' entrance, north end of the main stand: the FC Aktobe team
+  // coach (docs/research.md c35, 2007) and the club's minibus
+  ctx.parking.push({ x: 27.2, z: 226, ry: 0, kind: 'man', color: COL.red });
   ctx.parking.push({ x: 27.2, z: 213, ry: 0, kind: 'sprinter', color: COL.white });
+  ctx.interact({
+    x: 27.2, y: 1.5, z: 226, w: 3.6, h: 2.8, d: 12,
+    label: 'ФК «Актобе» team bus',
+    action: (game) => {
+      game.audio.play('click', { pos: { x: 27.2, y: 1.5, z: 226 }, volume: 0.3 });
+      game.hud.flash('ФК «Актобе» team coach — still dusty from the away trip to Kostanay.', 3200);
+    },
+  });
 }
 
 /* ---------------- the training pitch ---------------- */

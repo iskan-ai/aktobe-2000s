@@ -120,7 +120,11 @@ export function buildBall(ctx, board) {
           pos.x = px + nx * min;
           pos.z = line + nz * min;
           const vn = vel.x * nx + vel.z * nz;
-          if (vn < 0) { vel.x -= 1.7 * vn * nx; vel.z -= 1.7 * vn * nz; game.audio.play('click', { pos, volume: 0.9 }); }
+          if (vn < 0) {
+            vel.x -= 1.7 * vn * nx; vel.z -= 1.7 * vn * nz;
+            game.audio.play('postClang', { pos, volume: 0.95 });
+            if (Math.abs(vn) > 3.5) game.hud.flash('ШТАНГА! The iron post rings across the stadium.', 2200);
+          }
         }
       }
       const crossed = end < 0 ? prevZ >= line && pos.z < line : prevZ <= line && pos.z > line;
@@ -141,12 +145,27 @@ export function buildBall(ctx, board) {
     }
   };
 
+  const GOAL_LINES = [
+    'ГОЛ! The empty stands echo. Somewhere a magpie applauds.',
+    '2:0! Just like Aktobe – Kairat in June 2007.',
+    'Хет-трик! Somebody call Vladimir Mukhanov.',
+    '4:0! The scoreboard bulb for «4» flickers with pride.',
+    '5:0! Maybe give the imaginary keeper a break.',
+  ];
   const scored = (game) => {
     goalsHome++;
     resetT = RESET_AFTER;
     board.set(goalsHome, 0, goalsHome === 1 ? 'ГОЛ! ГООЛ!' : `ГОЛ! ${goalsHome}-й`);
-    game.hud.flash('ГОЛ! Goal for Aktobe', 2200);
+    game.hud.flash(GOAL_LINES[Math.min(goalsHome - 1, GOAL_LINES.length - 1)], 2800);
     game.audio.play('netSwish', { pos, volume: 1 });
+    game.audio.play('goalCheer', { pos, maxDist: 260, volume: 0.95, reverb: 0.9 });
+    game.checklist?.mark('goal');
+    if (goalsHome === 3) {
+      setTimeout(() => {
+        game.hud.sms('ФК «Актобе»', 'Муханов спрашивает: ты свободен в субботу в 18:00 против «Кайрата»? Бутсы дадим.', 7000);
+        game.audio.play('sms');
+      }, 2600);
+    }
   };
 
   const feet = (game, dt) => {

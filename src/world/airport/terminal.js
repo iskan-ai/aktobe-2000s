@@ -85,17 +85,22 @@ function lettersTex(key, text, { w = 1024, h = 160, color = '#f4f2ea', family = 
   }));
 }
 
-/** The split-flap departures board, drawn once; the live lines come by message. */
-function boardTex() {
-  return cached('aero-board', () => canvasTex(512, 320, (c, W, H) => {
+/** Live split-flap departures board synced to game.flights.board(). */
+function createLiveBoard() {
+  const cv = document.createElement('canvas');
+  cv.width = 512; cv.height = 320;
+  const c = cv.getContext('2d');
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const draw = (rows) => {
+    const W = 512, H = 320;
     c.fillStyle = '#1e2226';
     c.fillRect(0, 0, W, H);
     c.fillStyle = '#2c6a9a';
     c.fillRect(0, 0, W, 44);
     centerText(c, 'ВЫЛЕТ · ҰШУ', W / 2, 24, W - 20, 28, '#ffffff', { family: FONT.sans, weight: '800' });
-    const rows = [['KC 941', 'АЛМАТЫ', '20:10'], ['5B 322', 'МОСКВА', '20:45'], ['DV 708', 'УРАЛЬСК', '21:30'], ['SL 103', 'АСТАНА', '22:05']];
-    rows.forEach(([f, city, time], i) => {
-      const y = 70 + i * 60;
+    rows.slice(0, 4).forEach(([f, city, status], i) => {
+      const y = 74 + i * 60;
       for (let k = 0; k < 20; k++) {
         c.fillStyle = '#111416';
         c.fillRect(14 + k * 24.5, y - 18, 22, 40);
@@ -103,13 +108,18 @@ function boardTex() {
         c.fillRect(14 + k * 24.5, y + 1, 22, 1);
       }
       c.fillStyle = '#f2e6b8';
-      c.font = `700 30px ${FONT.mono}`;
+      c.font = `700 24px ${FONT.mono}`;
+      c.textAlign = 'left';
       c.textBaseline = 'middle';
       c.fillText(f, 18, y + 2);
-      c.fillText(city, 170, y + 2);
-      c.fillText(time, 404, y + 2);
+      c.fillText(city.toUpperCase().slice(0, 8), 146, y + 2);
+      c.fillStyle = /ПОСАД|ВЗЛ|РУЛ|ЗАХОД/.test(status.toUpperCase()) ? '#f4b840' : '#a8ddb0';
+      c.fillText(status.toUpperCase().slice(0, 9), 336, y + 2);
     });
-  }));
+    tex.needsUpdate = true;
+  };
+  draw([['KC 941', 'АЛМАТЫ', '20:10'], ['5B 322', 'МОСКВА', '20:45'], ['DV 708', 'УРАЛЬСК', '21:30'], ['SL 103', 'АСТАНА', '22:05']]);
+  return { tex, draw };
 }
 
 /* ---------------- helpers ---------------- */
@@ -277,7 +287,23 @@ function interactions(ctx, sheet) {
   b.box(0.2, 1.4, 0.2, 0x3a3e42, bx - 1.2, 0.15, bz);
   b.box(0.2, 1.4, 0.2, 0x3a3e42, bx + 1.2, 0.15, bz);
   b.box(3.0, 1.9, 0.3, 0x2a2e32, bx, 1.5, bz);
-  sheet.add(boardTex(), 2.8, 1.75, bx, 2.45, bz - 0.16, Math.PI);
+  const liveBoard = createLiveBoard();
+  const boardMesh = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 1.75), flat({ map: liveBoard.tex, cache: false }));
+  boardMesh.position.set(bx, 2.45, bz - 0.16);
+  boardMesh.rotation.y = Math.PI;
+  ctx.root.add(boardMesh);
+  let boardSig = '';
+  let boardTick = 0;
+  ctx.update((dt, game) => {
+    boardTick += dt;
+    if (boardTick < 2.5 || !game.flights) return;
+    boardTick = 0;
+    const bd = game.flights.board();
+    const list = [...bd.dep, ...bd.arr].slice(0, 4).map((r) => [r.flight, r.city, r.status]);
+    if (!list.length) return;
+    const sig = JSON.stringify(list);
+    if (sig !== boardSig) { boardSig = sig; liveBoard.draw(list); }
+  });
   ctx.colliders.box(bx - 1.6, bz - 0.25, bx + 1.6, bz + 0.25, { tag: 'board' });
   ctx.interact({
     x: bx, y: 2.3, z: bz - 0.3, w: 3, h: 2, d: 0.6, label: 'Read the departures board · Табло',

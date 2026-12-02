@@ -55,8 +55,10 @@ for (const v of views) {
   await page.evaluate((v) => {
     const c = window.__city;
     if (v.x !== undefined) c.view(v);
+    if (v.hour !== undefined) c.setTime(v.hour);
     if (v.advance) c.advance(v.advance);
     if (v.x !== undefined) c.view(v);
+    if (v.hour !== undefined) c.setTime(v.hour);
     c.renderNow();
   }, v);
   await page.waitForTimeout(v.wait ?? 250);

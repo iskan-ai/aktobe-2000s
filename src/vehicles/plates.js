@@ -14,15 +14,20 @@ import { rngKit } from '../core/util.js';
  * a plate is part of its car's body mesh and costs no draw call.
  * ------------------------------------------------------------------ */
 
-// Latin letters that also read as Cyrillic were the ones in use
-const LETTERS = 'ABCEHKMOPTXUDS';
+// Full Latin set used on 1993-2012 Kazakh plates (e.g. D 523 TVM, D 362 UDM)
+const LETTERS = 'ABCDEFHKLMNOPRSTUVWXYZ';
 export const PLATE_W = 0.52;
 export const PLATE_H = 0.112;
 
-/** A plausible plate for a vehicle seed. */
+/** A plausible June 2007 Aktobe plate (mostly 1993 KZ D-series, plus occasional Soviet AT). */
 export function randomPlate(seed, { company = false } = {}) {
   const r = rngKit(seed * 131 + 7);
   const d = `${r.int(0, 9)}${r.int(0, 9)}${r.int(0, 9)}`;
+  // ~7% surviving 1982 Soviet Aktyubinsk plates (e.g. д 4821 АТ) on older stock
+  if (!company && r.chance(0.07)) {
+    const d4 = `${d}${r.int(0, 9)}`;
+    return `д ${d4} АТ`;
+  }
   const L = () => LETTERS[r.int(0, LETTERS.length - 1)];
   const letters = company ? `${L()}${L()}` : `${L()}${L()}M`;
   return `D ${d} ${letters}`;

@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { cel, flat } from '../../core/toon.js';
+import { cel, GLOBAL_UNIFORMS } from '../../core/toon.js';
 import { SURF, TILE, hQuad, splitRect } from '../../core/surfaces.js';
 import { canvasTex, cached, flagTex, centerText, FONT, weather } from '../../core/textures.js';
 import { clamp, rngKit } from '../../core/util.js';
-import { defineLoop } from '../../core/audio.js';
+import { defineLoop, defineVoice } from '../../core/audio.js';
 import { Batch } from '../../core/batch.js';
 import { BLOCKS } from '../plan.js';
 import { addTree } from '../props/trees.js';
@@ -146,54 +146,100 @@ defineLoop('fountain', (ac, out) => {
   const buf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
   const d = buf.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-  const n = ac.createBufferSource();
-  n.buffer = buf;
-  n.loop = true;
-  const hp = ac.createBiquadFilter();
-  hp.type = 'bandpass';
-  hp.frequency.value = 2200;
-  hp.Q.value = 0.4;
-  const g = ac.createGain();
-  g.gain.value = 0.0001;
-  n.connect(hp).connect(g).connect(out);
-  n.start();
+  // 3-layer water: deep basin rumble + cascading sheet + sparkling high droplets
+  const n1 = ac.createBufferSource(); n1.buffer = buf; n1.loop = true;
+  const n2 = ac.createBufferSource(); n2.buffer = buf; n2.loop = true;
+  const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 460;
+  const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2100; bp.Q.value = 0.5;
+  const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 4200;
+  const g1 = ac.createGain(); g1.gain.value = 0.55;
+  const g2 = ac.createGain(); g2.gain.value = 0.85;
+  const g3 = ac.createGain(); g3.gain.value = 0.32;
+  // Gentle shimmer LFO on droplets
+  const lfo = ac.createOscillator(); lfo.frequency.value = 4.3;
+  const lg = ac.createGain(); lg.gain.value = 0.14;
+  lfo.connect(lg).connect(g3.gain);
+  const master = ac.createGain(); master.gain.value = 0.0001;
+  n1.connect(lp).connect(g1).connect(master);
+  n1.connect(bp).connect(g2).connect(master);
+  n2.connect(hp).connect(g3).connect(master);
+  master.connect(out);
+  n1.start(0, 0); n2.start(0, 0.73); lfo.start();
   return {
-    set({ volume = 1 }) { g.gain.setTargetAtTime(Math.max(0.0001, volume * 0.14), ac.currentTime, 0.2); },
-    stop() { g.gain.setTargetAtTime(0.0001, ac.currentTime, 0.2); setTimeout(() => n.stop(), 600); },
+    set({ volume = 1 }) { master.gain.setTargetAtTime(Math.max(0.0001, volume * 0.17), ac.currentTime, 0.2); },
+    stop() {
+      master.gain.setTargetAtTime(0.0001, ac.currentTime, 0.2);
+      setTimeout(() => { n1.stop(); n2.stop(); lfo.stop(); }, 600);
+    },
   };
 });
 
-/* ---------------- flags ---------------- */
+/** Coin plink-plop into the fountain basin. */
+defineVoice('coinSplash', (ac, out) => {
+  const t = ac.currentTime;
+  const o = ac.createOscillator();
+  o.type = 'sine';
+  o.frequency.setValueAtTime(640, t);
+  o.frequency.exponentialRampToValueAtTime(1650, t + 0.09);
+  const g = ac.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.26, t + 0.012);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
+  o.connect(g).connect(out);
+  o.start(t); o.stop(t + 0.16);
+  // Tiny splash hiss
+  const buf = ac.createBuffer(1, ac.sampleRate * 0.3, ac.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  const s = ac.createBufferSource(); s.buffer = buf;
+  const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2600; bp.Q.value = 1.4;
+  const g2 = ac.createGain();
+  g2.gain.setValueAtTime(0.0001, t);
+  g2.gain.exponentialRampToValueAtTime(0.18, t + 0.015);
+  g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+  s.connect(bp).connect(g2).connect(out);
+  s.start(t); s.stop(t + 0.25);
+});
 
-/** A flag that waves: a subdivided plane whose vertices ripple each frame. */
+/* ---------------- flags (GPU vertex-shader wave) ---------------- */
+
+const FLAG_TIME = { value: 0 };
+let flagMatShared = null;
+function getFlagMat() {
+  if (flagMatShared) return flagMatShared;
+  const m = cel({ map: flagTex(), side: THREE.DoubleSide, grime: 0, dirt: 0, cache: false, bands: 3 });
+  const base = m.onBeforeCompile;
+  m.onBeforeCompile = (shader, renderer) => {
+    base(shader, renderer);
+    shader.uniforms.uFlagTime = FLAG_TIME;
+    shader.vertexShader = 'uniform float uFlagTime;\n' + shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      `#include <begin_vertex>
+      {
+        float phase = modelMatrix[3].x * 0.37 + modelMatrix[3].z * 0.11;
+        float u = transformed.x;
+        float k = clamp( u / 2.4, 0.0, 1.2 );
+        transformed.z += sin( u * 2.6 - uFlagTime * 5.2 + phase ) * 0.16 * k
+                       + sin( u * 5.1 - uFlagTime * 8.3 + phase * 1.4 ) * 0.04 * k;
+        transformed.y -= k * k * 0.08;
+      }`
+    );
+  };
+  m.customProgramCacheKey = () => 'cel3-flag';
+  flagMatShared = m;
+  return m;
+}
+
+/** A flag that waves in the GPU vertex shader (zero CPU cost per frame). */
 function makeFlag(root, x, y, z, facingX = true, w = 2.4, h = 1.2) {
   const geo = new THREE.PlaneGeometry(w, h, 14, 6);
   geo.translate(w / 2, -h / 2, 0);
-  const mat = cel({ map: flagTex(), side: THREE.DoubleSide, grime: 0, dirt: 0, cache: false, bands: 3 });
-  const mesh = new THREE.Mesh(geo, mat);
+  const mesh = new THREE.Mesh(geo, getFlagMat());
   mesh.position.set(x, y, z);
-  // the wind is from the west: flags stream east
   mesh.rotation.y = facingX ? 0 : Math.PI / 2;
   mesh.castShadow = true;
   root.add(mesh);
-  const base = Float32Array.from(geo.attributes.position.array);
-  return { mesh, base, phase: x * 0.37 + z * 0.11 };
-}
-
-function waveFlags(flags, t, cam) {
-  for (const f of flags) {
-    if (Math.abs(f.mesh.position.x - cam.x) > 160 || Math.abs(f.mesh.position.z - cam.z) > 160) continue;
-    const p = f.mesh.geometry.attributes.position;
-    const a = p.array, b = f.base;
-    for (let i = 0; i < p.count; i++) {
-      const u = b[i * 3];
-      const k = u / 2.4;
-      a[i * 3 + 2] = Math.sin(u * 2.6 - t * 5.2 + f.phase) * 0.16 * k + Math.sin(u * 5.1 - t * 8.3) * 0.04 * k;
-      a[i * 3 + 1] = b[i * 3 + 1] - k * k * 0.08;
-    }
-    p.needsUpdate = true;
-    f.mesh.geometry.computeVertexNormals();
-  }
+  return { mesh };
 }
 
 /* ---------------- sitting ---------------- */
@@ -272,10 +318,32 @@ export const square = {
       flags.push(makeFlag(root, x + 0.06, 9.85, z));
     }
 
-    /* ---- flowerbeds ---- */
+    /* ---- flowerbeds (3D sculpted floral mounds over tilled soil) ---- */
+    const tuftGeo = new THREE.DodecahedronGeometry(0.24, 0);
+    const bloomGeo = new THREE.DodecahedronGeometry(0.14, 0);
+    const _tm = new THREE.Matrix4();
+    const _tv = new THREE.Vector3(), _tq = new THREE.Quaternion(), _ts = new THREE.Vector3();
+    const addClump = (cx, cz, flowerCol, s = 1) => {
+      _ts.set(s * 1.15, s * 0.55, s * 1.15);
+      _tm.compose(_tv.set(cx, 0.38, cz), _tq, _ts);
+      batch.add(tuftGeo, { color: rng.pick([0x4d7438, 0x5c8240, 0x436830]), matrix: _tm, cast: false });
+      _ts.set(s * 1.05, s * 0.72, s * 1.05);
+      _tm.compose(_tv.set(cx, 0.49 + rng.range(0, 0.06), cz), _tq, _ts);
+      batch.add(bloomGeo, { color: flowerCol, matrix: _tm, cast: false });
+    };
     const bed = (x0, z0, x1, z1, pattern) => {
       batch.span(x0 - 0.25, Y, z0 - 0.25, x1 + 0.25, 0.32, z1 + 0.25, 0xa9a397, { cast: false });
       batch.add(hQuad(x0, z0, x1, z1, 0.33, 6), { mat: cel({ map: flowerTex(pattern), bands: 3, grime: 0.06, dirt: 0, cache: false }), color: null, cast: false });
+      const stepX = 0.85, stepZ = 0.85;
+      for (let z = z0 + 0.45; z < z1 - 0.35; z += stepZ) {
+        const band = Math.floor((z - z0) / 1.35) % 2;
+        for (let x = x0 + 0.45; x < x1 - 0.35; x += stepX) {
+          const col = pattern === 'stripes'
+            ? (band === 0 ? rng.pick([0xc83a34, 0xb8302c]) : rng.pick([0xf3efe2, 0xeae2cc]))
+            : rng.pick([0xc83a34, 0xf2e8d4, 0xe8b230, 0xd85a48]);
+          addClump(x + rng.range(-0.18, 0.18), z + rng.range(-0.18, 0.18), col, rng.range(0.85, 1.18));
+        }
+      }
       colliders.box(x0 - 0.25, z0 - 0.25, x1 + 0.25, z1 + 0.25, { top: 0.45, tag: 'bed' });
     };
     bed(AXIS - 44, 22, AXIS - 10, 31, 'stripes');
@@ -284,16 +352,23 @@ export const square = {
     bed(AXIS + 14, 44, AXIS + 42, 51, 'mixed');
     // round beds either side of the monument
     for (const s of [-1, 1]) {
+      const rx = AXIS + s * 14, rz = 38;
       const g = new THREE.CylinderGeometry(3.2, 3.2, 0.34, 24);
-      g.translate(AXIS + s * 14, 0.15, 38);
+      g.translate(rx, 0.15, rz);
       batch.add(g, { color: 0xa9a397, cast: false });
       const top = new THREE.CircleGeometry(3.0, 24);
       top.rotateX(-Math.PI / 2);
-      top.translate(AXIS + s * 14, 0.33, 38);
+      top.translate(rx, 0.33, rz);
       const uv = top.attributes.uv;
       for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 1.2, uv.getY(i) * 1.2);
       batch.add(top, { mat: cel({ map: flowerTex('mixed'), bands: 3, grime: 0.05, dirt: 0, cache: false }), color: null, cast: false });
-      colliders.circle(AXIS + s * 14, 38, 3.25, { top: 0.45 });
+      for (const ring of [[0.7, 6, 0xe8b230], [1.6, 13, 0xc83a34], [2.45, 20, 0xf2eee0]]) {
+        for (let k = 0; k < ring[1]; k++) {
+          const a = (k / ring[1]) * Math.PI * 2 + rng.range(-0.1, 0.1);
+          addClump(rx + Math.cos(a) * ring[0], rz + Math.sin(a) * ring[0], ring[2], rng.range(0.85, 1.12));
+        }
+      }
+      colliders.circle(rx, rz, 3.25, { top: 0.45 });
     }
 
     /* ---- the little granite pyramid with a ball (c22) ---- */
@@ -464,7 +539,8 @@ export const square = {
       label: 'Toss a coin in the fountain · 10 ₸',
       action: (game) => {
         if (!game.pay(10, 'a coin')) return;
-        game.audio.play('click', { pos: { x: fx, y: 1, z: fz } });
+        game.audio.play('coinSplash', { pos: { x: fx, y: 1, z: fz } });
+        game.checklist?.mark('fountain');
         game.hud.flash(rng.pick([
           'A wish: that the bus comes on time.',
           'A wish: a new Nexia by next summer.',
@@ -481,7 +557,10 @@ export const square = {
     ctx.interact({
       x: ak.door[0], y: ak.door[1], z: ak.door[2], w: 8, h: 2.8, d: 1,
       label: 'Akimat · reception',
-      action: (game) => game.hud.sms('Облыс әкімдігі · Акимат области', 'Приём граждан: вторник, четверг, 10:00-13:00. Сегодня приёма нет.', 6000),
+      action: (game) => {
+        game.checklist?.mark('akimat');
+        game.hud.sms('Облыс әкімдігі · Акимат области', 'Приём граждан: вторник, четверг, 10:00-13:00. Сегодня приёма нет.', 6000);
+      },
     });
     ctx.interact({
       x: hbX, y: 2.1, z: hbZ + 0.6, w: 6.4, h: 3, d: 0.6,
@@ -501,8 +580,8 @@ export const square = {
     let splash = null;
     ctx.update((dt, game) => {
       t += dt;
+      FLAG_TIME.value = t;
       const cam = game.camera.position;
-      waveFlags(flags, t, cam);
       fountain.update(dt, t, cam);
       if (!splash && game.audio.ready) splash = game.audio.loop('fountain', { pos: { x: fx, y: 1, z: fz }, volume: 1 });
     });
@@ -529,10 +608,65 @@ function buildFountain(ctx, x, z) {
   batch.add(inner, { color: 0x8a8070 });
   colliders.circle(x, z, R + 0.5, { top: 0.55, tag: 'fountain' });
 
-  const tex = rippleTex().clone();
-  tex.needsUpdate = true;
-  tex.repeat.set(3, 3);
-  const water = new THREE.Mesh(new THREE.CircleGeometry(R, 40), flat({ map: tex, cache: false }));
+  const waterMat = new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: { value: 0 },
+      uSky: GLOBAL_UNIFORMS.uSkyReflect,
+      uNight: GLOBAL_UNIFORMS.uNight,
+      uRadius: { value: R },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vLocal;
+      varying vec3 vWorld;
+      void main() {
+        vLocal = position.xy;
+        vec4 wp = modelMatrix * vec4( position, 1.0 );
+        vWorld = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime, uNight, uRadius;
+      uniform vec3 uSky;
+      varying vec2 vLocal;
+      varying vec3 vWorld;
+      void main() {
+        float dist = length( vLocal );
+        // Concentric expanding rings from central splash & rim jets
+        float ring1 = sin( dist * 6.5 - uTime * 5.2 );
+        float ring2 = sin( ( uRadius - dist ) * 5.0 - uTime * 3.8 );
+        float wave = sin( vLocal.x * 3.2 + uTime * 2.1 ) * cos( vLocal.y * 2.9 - uTime * 1.7 );
+        float ripple = ( ring1 * 0.45 + ring2 * 0.25 + wave * 0.30 );
+
+        // Perturbed normal for Fresnel sky reflection & sun sparkle
+        vec3 N = normalize( vec3(
+          cos( dist * 6.5 - uTime * 5.2 ) * ( vLocal.x / max( dist, 0.1 ) ) * 0.16 + wave * 0.08,
+          1.0,
+          cos( dist * 6.5 - uTime * 5.2 ) * ( vLocal.y / max( dist, 0.1 ) ) * 0.16 - wave * 0.08
+        ) );
+        vec3 V = normalize( cameraPosition - vWorld );
+        float fres = pow( 1.0 - max( dot( N, V ), 0.0 ), 2.6 );
+
+        vec3 deep = mix( vec3( 0.22, 0.42, 0.50 ), vec3( 0.09, 0.16, 0.26 ), uNight );
+        vec3 shallow = mix( vec3( 0.38, 0.62, 0.68 ), vec3( 0.16, 0.28, 0.40 ), uNight );
+        vec3 col = mix( deep, shallow, smoothstep( 0.2, 1.0, dist / uRadius ) );
+        // Cel-stepped sky reflection
+        float fBand = step( 0.32, fres ) * 0.5 + fres * 0.5;
+        col = mix( col, uSky * mix( 1.1, 0.7, uNight ), clamp( fBand * 0.65, 0.0, 0.72 ) );
+
+        // Specular sparkle glints on ripples
+        float glint = smoothstep( 0.72, 0.94, ripple ) * ( 1.0 - uNight * 0.55 );
+        col += vec3( 0.96, 0.98, 1.0 ) * glint * 0.36;
+
+        // Frothy foam collar around pedestal and splash rings
+        float foam = smoothstep( 1.45, 0.65, dist ) * ( 0.55 + 0.45 * sin( uTime * 6.0 + dist * 9.0 ) );
+        float rimFoam = smoothstep( uRadius - 0.55, uRadius - 0.08, dist ) * 0.45;
+        col = mix( col, vec3( 0.92, 0.96, 0.98 ) * mix( 1.0, 0.55, uNight ), clamp( foam + rimFoam, 0.0, 0.82 ) );
+        gl_FragColor = vec4( col, 1.0 );
+      }
+    `,
+  });
+  const water = new THREE.Mesh(new THREE.CircleGeometry(R, 40), waterMat);
   water.rotation.x = -Math.PI / 2;
   water.position.set(x, 0.38, z);
   root.add(water);
@@ -542,10 +676,10 @@ function buildFountain(ctx, x, z) {
   const bowl = new THREE.CylinderGeometry(2.1, 0.7, 0.55, 24);
   bowl.translate(x, 2.1, z);
   batch.add(bowl, { color: 0xa89e8e });
-  const bowlWater = new THREE.CircleGeometry(1.95, 24);
-  bowlWater.rotateX(-Math.PI / 2);
-  bowlWater.translate(x, 2.33, z);
-  batch.add(bowlWater, { mat: 'glass', color: 0x86b3c6 });
+  const bowlWater = new THREE.Mesh(new THREE.CircleGeometry(1.95, 24), waterMat);
+  bowlWater.rotation.x = -Math.PI / 2;
+  bowlWater.position.set(x, 2.33, z);
+  root.add(bowlWater);
   batch.cyl(0.18, 0.9, 0x9a8f80, x, 2.3, z, { seg: 10 });
 
   // spray: 360 droplets on parabolas, re-launched when they fall back
@@ -593,7 +727,7 @@ function buildFountain(ctx, x, z) {
 
   return {
     update(dt, t, cam) {
-      tex.offset.set(Math.sin(t * 0.3) * 0.05, t * 0.02);
+      waterMat.uniforms.uTime.value = t;
       const near = Math.abs(cam.x - x) < 90 && Math.abs(cam.z - z) < 90;
       pts.visible = near;
       if (!near) return;

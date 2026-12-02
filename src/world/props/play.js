@@ -317,6 +317,7 @@ export function addCarousel(ctx, x, z, color) {
     action: (game) => {
       st.w = clamp(st.w + 2.4, 0, 6);
       game.audio.play('swing-creak', { pos: { x, y: 0.5, z }, rate: 0.7 });
+      if (st.w >= 5.2) game.hud.flash('The bearings scream. Nobody has greased this since Perestroika.', 2600);
     },
   });
 }
@@ -549,11 +550,25 @@ export function addCarpetFrame(ctx, x, z, facing = 0, { carpet = true, seed = 9 
       if (k >= 1) q.s.visible = false;
     }
   });
+  const CARPET_LINES = [
+    'A cloud of 1994 dust drifts straight toward the neighbours\' laundry.',
+    'The carpet is no cleaner, but your arms are tired.',
+    'Someone shouts «Хватит пылить!» from the fourth-floor balcony.',
+  ];
+  let beats = 0;
   ctx.interact({
     x, y: h - 0.7, z, w: 2.0, h: 1.8, d: 1.0,
     label: 'Beat the carpet (выбивать ковёр)',
     action: (game) => {
       game.audio.play('thwack', { pos: { x, y: 1.5, z } });
+      game.hud.flash(CARPET_LINES[(beats++) % CARPET_LINES.length], 2600);
+      game.checklist?.mark('carpet');
+      if (beats === 3) {
+        setTimeout(() => {
+          game.hud.sms('Сосед с 3 этажа', 'Хватит пылить во дворе, у нас бельё висит!', 5500);
+          game.audio.play('sms');
+        }, 1800);
+      }
       const cam = game.camera.position;
       const side = Math.sign((cam.x - x) * -Math.sin(facing) + (cam.z - z) * -Math.cos(facing)) || 1;
       let n = 0;

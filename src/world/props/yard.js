@@ -302,7 +302,22 @@ export function addTyreSwan(ctx, x, z, facing = 0) {
   batch.box(0.12, 0.12, 0.26, white, hx, 0.82, hz, { ry: facing });
   const [bx, bz] = toW(0, -0.68);
   batch.box(0.06, 0.05, 0.12, 0xd8453a, bx, 0.85, bz, { ry: facing });
+  ctx.interact({
+    x, y: 0.6, z, w: 1.1, h: 1.0, d: 1.2,
+    label: 'Admire the tyre swan',
+    action: (game) => {
+      game.audio.play('click', { pos: { x, y: 0.6, z }, volume: 0.2 });
+      game.hud.flash('A swan carved from a KamAZ tyre and painted white. Courtyard haute couture.', 3000);
+    },
+  });
 }
+
+const DOMINO_LINES = [
+  '«РЫБА!» The table shakes. Someone blames the wind.',
+  'Double-six slammed down hard enough to wake the first floor.',
+  'Two pensioners\' jackets on the bench, half a bottle of Buratino, and an argument about 1978.',
+  '«Козёл!» The bone tiles clatter across the painted planks.',
+];
 
 /** The dominoes table under the trees: a plank top on a steel frame, two benches. */
 export function addDominoTable(ctx, x, z, facing = 0, seed = 8) {
@@ -320,6 +335,16 @@ export function addDominoTable(ctx, x, z, facing = 0, seed = 8) {
     addBench(batch, bx, bz, facing + (s < 0 ? Math.PI : 0), { style: 'yard', color: 0x8a5a3a, len: 1.8 });
   }
   colliders.box(...boxOf(toW, 0, 0, 1.9, 2.6));
+  let slams = 0;
+  ctx.interact({
+    x, y: 0.85, z, w: 1.8, h: 1.0, d: 1.2, ry: facing,
+    label: 'Slam a domino · «РЫБА!»',
+    action: (game) => {
+      game.audio.play('dominoSlam', { pos: { x, y: 0.8, z }, volume: 1 });
+      game.hud.flash(DOMINO_LINES[(slams++) % DOMINO_LINES.length], 3000);
+      game.checklist?.mark('domino');
+    },
+  });
 }
 
 /**

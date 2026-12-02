@@ -49,6 +49,21 @@ export const nineStorey = {
       wall: 'silicate', back: 'strips', front: 'strips', parapet: 'greek', ornament: 'end', plinth: 'grey', seed: 21,
       shops: [{ section: 1, bay: 3, lines: ['Шаштараз «Ару»', 'Парикмахерская «Ару»'], bg: '#9a3a6a', fg: '#ffffff', roof: 0x9a3a6a }],
     });
+    // Iconic rooftop Beeline yellow-and-black striped ball (docs/research.md c21)
+    {
+      const bx = N1.x0 + 16, by = N1.height + 2.9, bz = N1.z0 + 3.2;
+      ctx.batch.box(0.24, 2.6, 0.24, 0x3a3c3e, bx - 0.9, N1.height, bz);
+      ctx.batch.box(0.24, 2.6, 0.24, 0x3a3c3e, bx + 0.9, N1.height, bz);
+      ctx.batch.box(2.4, 0.22, 0.28, 0x3a3c3e, bx, N1.height + 1.1, bz);
+      const R = 1.65;
+      for (let i = 0; i < 5; i++) {
+        const y0 = -R + (2 * R * i) / 5, y1 = -R + (2 * R * (i + 1)) / 5;
+        const ym = (y0 + y1) / 2;
+        const r0 = Math.sqrt(Math.max(0.05, R * R - y0 * y0));
+        const r1 = Math.sqrt(Math.max(0.05, R * R - y1 * y1));
+        ctx.batch.cyl(r0, y1 - y0, i % 2 === 0 ? 0xf2c21a : 0x1a1a1c, bx, by + ym - (y1 - y0) / 2, bz, { rTop: r1, seg: 16 });
+      }
+    }
     // along Санкибай батыра
     const N2 = buildBlock(ctx, {
       sheet, x: X(15), z: Z(64.5), facing: -Math.PI / 2, storeys: 9, sections: 3, sectionW: 19, depth: 13,

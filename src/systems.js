@@ -7,6 +7,12 @@ import { createRail } from './rail/train.js';
 import { createFluff } from './world/fluff.js';
 import { createGroundcover } from './world/groundcover.js';
 import { createFlights } from './world/airport/flights.js';
+import { createNightLights } from './world/nightLights.js';
+import { createAtmosphere } from './world/atmosphere.js';
+import { createPedestrians } from './world/pedestrians.js';
+import { createRadio } from './core/radio.js';
+import { createSoundscape } from './core/soundscape.js';
+import { createChecklist } from './core/checklist.js';
 
 /* ------------------------------------------------------------------ *
  * Moving systems: traffic, transit, the railway, the player's car, the
@@ -26,4 +32,10 @@ export const SYSTEMS = [
   { name: 'fluff', create: createFluff },
   { name: 'groundcover', create: createGroundcover },
   { name: 'flights', create: createFlights },
+  { name: 'nightLights', create: createNightLights },
+  { name: 'atmosphere', create: createAtmosphere },
+  { name: 'pedestrians', create: createPedestrians },
+  { name: 'radio', create: createRadio },
+  { name: 'soundscape', create: createSoundscape },
+  { name: 'checklist', create: createChecklist },
 ];

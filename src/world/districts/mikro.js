@@ -48,13 +48,30 @@ export const mikro = {
       shops: [
         { at: -24, width: 10, lines: ['Азық-түлік', 'Продукты'], bg: '#1f4e8c', fg: '#f2c230' },
         { at: -11, width: 7.4, lines: ['Дәріхана', 'Аптека'], bg: '#f4f4f0', fg: '#1f7a3a' },
-        { at: 12, width: 6.6, lines: ['Ателье', 'Тігін · Пошив'], bg: '#8a2032', fg: '#f4ead8' },
+        { at: 12, width: 6.6, lines: ['Клуб «МАТРИЦА»', 'CS 1.6 · 100 тг/ч'], bg: '#12241c', fg: '#58e878' },
         { at: 24, width: 7.2, lines: ['Фото', 'Kodak Express'], bg: '#f2c230', fg: '#c8201e' },
       ],
     });
     const sN = st.z - st.D / 2, sS = st.z + st.D / 2;
     const sW = st.x - st.L / 2, sE = st.x + st.L / 2;
     const archX = st.x;
+    // Interactive ground-floor 2007 cultural institutions on the avenue
+    ctx.interact({
+      x: st.x + 12, y: 1.3, z: sN - 0.6, w: 3.4, h: 2.2, d: 1.2,
+      label: 'Computer club «МАТРИЦА» · CS 1.6 (100 ₸/hr)',
+      action: (game) => {
+        game.audio.play('click', { pos: { x: st.x + 12, y: 1.3, z: sN } });
+        game.hud.sms('Клуб «МАТРИЦА»', 'Inside: twelve glowing CRT monitors, the smell of Rollton noodles, and someone shouting «На Б! Все на Б, рашим!» · Ночной пакет 400 тг.', 6500);
+      },
+    });
+    ctx.interact({
+      x: st.x + 24, y: 1.3, z: sN - 0.6, w: 3.4, h: 2.2, d: 1.2,
+      label: 'Kodak Express · develop 36-frame film',
+      action: (game) => {
+        game.audio.play('paper', { pos: { x: st.x + 24, y: 1.3, z: sN } });
+        game.hud.flash('Kodak Gold 200, 36 frames: ready tomorrow at 14:00. Half of them will have a thumb over the lens.', 3400);
+      },
+    });
 
     // west: 1-464 panel, entrances to the yard, balconies to Айтеке би
     const A = buildBlock(ctx, {

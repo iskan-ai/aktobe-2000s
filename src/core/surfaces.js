@@ -49,29 +49,43 @@ function crack(ctx, w, h, r, color, width) {
   }
 }
 
+const WRAP9 = [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, 1], [-1, 1], [1, -1]];
+function wrappedBlob(ctx, w, h, x, y, rad, rgb, a) {
+  for (const [ox, oy] of WRAP9) {
+    const cx = x + ox * w, cy = y + oy * h;
+    if (cx + rad < 0 || cx - rad > w || cy + rad < 0 || cy - rad > h) continue;
+    const g = ctx.createRadialGradient(cx, cy, 2, cx, cy, rad);
+    g.addColorStop(0, `rgba(${rgb},${a})`);
+    g.addColorStop(1, `rgba(${rgb},0)`);
+    ctx.fillStyle = g;
+    ctx.fillRect(cx - rad, cy - rad, rad * 2, rad * 2);
+  }
+}
+
 function asphaltTex() {
   return cached('surf-asphalt', () => canvasTex(512, 512, (ctx, w, h) => {
     const r = rngKit(11);
     ctx.fillStyle = '#6a6b6e';
     ctx.fillRect(0, 0, w, h);
-    // repaired patches, slightly darker and with hard edges
+    // repaired patches, slightly darker and with hard edges (wrapped seamlessly)
     for (let i = 0; i < 5; i++) {
-      ctx.fillStyle = r.pick(['#5a5b5f', '#606165', '#56575b']);
-      const pw = r.range(40, 160), ph = r.range(30, 120);
-      const px = r.range(0, w - pw), py = r.range(0, h - ph);
-      ctx.fillRect(px, py, pw, ph);
-      ctx.strokeStyle = 'rgba(40,40,42,0.35)';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(px, py, pw, ph);
+      const col = r.pick(['#5a5b5f', '#606165', '#56575b']);
+      const pw = r.range(40, 150), ph = r.range(30, 110);
+      const px = r.range(0, w), py = r.range(0, h);
+      for (const [ox, oy] of WRAP9) {
+        const bx = px + ox * w, by = py + oy * h;
+        if (bx + pw < 0 || bx > w || by + ph < 0 || by > h) continue;
+        ctx.fillStyle = col;
+        ctx.fillRect(bx, by, pw, ph);
+        ctx.strokeStyle = 'rgba(40,40,42,0.35)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(bx, by, pw, ph);
+      }
     }
     speckle(ctx, w, h, r, 9000, ['#4b4c50', '#7c7c7c', '#8a8886', '#55565a'], 1, 3);
-    // pale sun-bleached wear
-    for (let i = 0; i < 14; i++) {
-      const g = ctx.createRadialGradient(r.range(0, w), r.range(0, h), 2, r.range(0, w), r.range(0, h), r.range(40, 120));
-      g.addColorStop(0, 'rgba(150,146,138,0.14)');
-      g.addColorStop(1, 'rgba(150,146,138,0)');
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, w, h);
+    // pale sun-bleached wear (seamless concentric gradients)
+    for (let i = 0; i < 16; i++) {
+      wrappedBlob(ctx, w, h, r.range(0, w), r.range(0, h), r.range(40, 115), '150,146,138', 0.14);
     }
     for (let i = 0; i < 7; i++) crack(ctx, w, h, r, 'rgba(38,38,40,0.55)', r.range(1, 2.2));
   }, { repeat: [1, 1] }));
@@ -83,12 +97,8 @@ function walkTex() {
     ctx.fillStyle = '#8a8680';
     ctx.fillRect(0, 0, w, h);
     speckle(ctx, w, h, r, 7000, ['#77736d', '#9b968e', '#a8a298', '#6f6b66'], 1, 3);
-    for (let i = 0; i < 10; i++) {
-      const g = ctx.createRadialGradient(r.range(0, w), r.range(0, h), 2, r.range(0, w), r.range(0, h), r.range(30, 90));
-      g.addColorStop(0, 'rgba(150,130,100,0.16)');
-      g.addColorStop(1, 'rgba(150,130,100,0)');
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < 12; i++) {
+      wrappedBlob(ctx, w, h, r.range(0, w), r.range(0, h), r.range(30, 90), '150,130,100', 0.16);
     }
     for (let i = 0; i < 12; i++) crack(ctx, w, h, r, 'rgba(60,56,50,0.5)', r.range(1, 2));
     // weeds in the cracks
@@ -102,13 +112,8 @@ function dirtTex() {
     ctx.fillStyle = '#ad9674';
     ctx.fillRect(0, 0, w, h);
     for (let i = 0; i < 26; i++) {
-      const x = r.range(0, w), y = r.range(0, h), rad = r.range(30, 110);
-      const g = ctx.createRadialGradient(x, y, 2, x, y, rad);
       const c = r.pick(['160,138,104', '146,124,92', '186,166,130']);
-      g.addColorStop(0, `rgba(${c},0.5)`);
-      g.addColorStop(1, `rgba(${c},0)`);
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, w, h);
+      wrappedBlob(ctx, w, h, r.range(0, w), r.range(0, h), r.range(30, 110), c, 0.45);
     }
     speckle(ctx, w, h, r, 6000, ['#8c775a', '#c2ac88', '#9d8666', '#7a6850'], 1, 4);
     speckle(ctx, w, h, r, 300, ['#7f8f4c', '#98a058'], 2, 6, [0.3, 0.7]);
@@ -227,12 +232,7 @@ function slabsTex() {
       ctx.beginPath(); ctx.moveTo(0, i * s); ctx.lineTo(w, i * s); ctx.stroke();
     }
     for (let i = 0; i < 6; i++) {
-      const x = r.range(0, w), y = r.range(0, h), rad = r.range(12, 40);
-      const g = ctx.createRadialGradient(x, y, 1, x, y, rad);
-      g.addColorStop(0, 'rgba(80,74,66,0.2)');
-      g.addColorStop(1, 'rgba(80,74,66,0)');
-      ctx.fillStyle = g;
-      ctx.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+      wrappedBlob(ctx, w, h, r.range(0, w), r.range(0, h), r.range(12, 40), '80,74,66', 0.2);
     }
   }, { repeat: [1, 1] }));
 }
@@ -253,13 +253,8 @@ function yardTex() {
     ctx.fillStyle = '#a39070';
     ctx.fillRect(0, 0, w, h);
     for (let i = 0; i < 24; i++) {
-      const x = r.range(0, w), y = r.range(0, h), rad = r.range(30, 120);
-      const g = ctx.createRadialGradient(x, y, 2, x, y, rad);
       const c = r.pick(['128,140,78', '150,130,98', '118,132,70', '172,154,120']);
-      g.addColorStop(0, `rgba(${c},0.5)`);
-      g.addColorStop(1, `rgba(${c},0)`);
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, w, h);
+      wrappedBlob(ctx, w, h, r.range(0, w), r.range(0, h), r.range(30, 120), c, 0.45);
     }
     speckle(ctx, w, h, r, 7000, ['#857254', '#b8a482', '#6f7d44', '#95a15a'], 1, 3);
   }, { repeat: [1, 1] }));

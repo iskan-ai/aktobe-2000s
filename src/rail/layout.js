@@ -82,9 +82,12 @@ export const SIGNAL_POSTS = [
   { track: TRACK_NORTH, dir: -1, x: 150, z: TRACK_NORTH - 2.6 },
 ];
 
-/** The game clock: the walk starts at half past five on a June evening. */
-export const CLOCK_START = 17 * 3600 + 30 * 60;
-export const clockSeconds = (game) => CLOCK_START + (game?.time || 0);
+/** The game clock: the walk starts at 18:45 on a warm June evening. */
+export const CLOCK_START = 18 * 3600 + 45 * 60;
+export const clockSeconds = (game) => {
+  if (game?.tod) return Math.floor(game.tod.hour * 3600);
+  return CLOCK_START + (game?.time || 0);
+};
 export function clockText(sec) {
   const m = Math.floor(sec / 60) % (24 * 60);
   return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;

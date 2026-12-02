@@ -94,19 +94,19 @@ export function createHud({ volume = 0.5 } = {}) {
         </p>
         <p class="lede pause-only">
           The town waits where you left it. Turn the sound up or down, then
-          carry on.
+          carry on. <strong class="check-note"></strong>
         </p>
         <ul class="keys">
           <li><b>WASD</b><span>walk, drive</span></li>
           <li><b>Mouse</b><span>look</span></li>
-          <li><b>Shift</b><span>run</span></li>
+          <li><b>Shift</b><span>run · handbrake</span></li>
           <li><b>Space</b><span>jump · horn in the car</span></li>
-          <li><b>E</b><span>use · buy · board · get in</span></li>
+          <li><b>E</b><span>use · buy · board · talk</span></li>
           <li><b>Click</b><span>eat or drink · also F</span></li>
           <li><b>V</b><span>call your car</span></li>
-          <li><b>F</b><span>car camera</span></li>
-          <li><b>T</b><span>map</span></li>
-          <li><b>M</b><span>sound</span></li>
+          <li><b>B / L</b><span>car radio · headlights</span></li>
+          <li><b>K</b><span>time of day (sunset / night)</span></li>
+          <li><b>T / M</b><span>map · sound</span></li>
           <li><b>R</b><span>back to the start</span></li>
           <li><b>Esc</b><span>pause</span></li>
         </ul>
@@ -263,8 +263,10 @@ export function createHud({ volume = 0.5 } = {}) {
     },
 
     /** The view you paused on, shown first while the card is up. */
-    setPausePhoto(src) {
+    setPausePhoto(src, note = '') {
       pausePhoto = src ? { src, caption: 'Вы здесь · you are here', key: 'here' } : null;
+      const cn = overlay.querySelector('.check-note');
+      if (cn) cn.textContent = note ? ` (${note})` : '';
       renderSlides();
     },
     setVolume(v) { setVol(v); },

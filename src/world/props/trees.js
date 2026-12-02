@@ -232,43 +232,27 @@ export function addTree(batch, kind, x, z, seed, o = {}) {
   }
 
   if (kind === 'spruce') {
-    // blue spruce (голубая ель): drooping tiers with ragged branch tips
+    // Blue spruce (голубая ель): upgraded from bare faceted cones to a tapered
+    // conifer core clad in layered, drooping silver-blue needle bough cards.
     const h = 9 * s;
     const r = 0.18 * s;
-    trunk(batch, x, z, h * 0.3, r, r * 0.8, PAL.bark, { whitewash: false, y0 });
+    trunk(batch, x, z, h * 0.35, r, r * 0.72, PAL.bark, { whitewash: false, y0 });
+    const base = shade(0x6c969b, 0.02, rng);
+    const light = shade(0x9fc2c4, 0.02, rng);
+    const dark = shade(0x37545a, 0.02, rng);
+    const colors = { base, light, dark };
+    const clumps = [];
     const tiers = 7;
-    const seg = 14;
-    const core = foliageCore();
     for (let i = 0; i < tiers; i++) {
-      const t = i / tiers;
-      const tr = (2.2 - t * 1.85) * s;
-      const th = h * (0.22 - t * 0.05);
-      const yb = y0 + h * 0.1 + t * h * 0.8;
-      const g = new THREE.ConeGeometry(tr, th, seg, 1, true);
-      g.translate(0, th / 2, 0);
-      const p = g.attributes.position;
-      const col = new Float32Array(p.count * 3);
-      const tint = shade(0x6f9397, 0, rng);
-      for (let k = 0; k < p.count; k++) {
-        let px = p.getX(k), py = p.getY(k), pz = p.getZ(k);
-        if (py < 1e-3) {
-          // alternate long and short branch tips, the long ones droop
-          const j = k % (seg + 1);
-          const tip = j % 2 === 0 ? 1.0 : 0.72;
-          px *= tip * rng.range(0.92, 1.05);
-          pz *= tip * rng.range(0.92, 1.05);
-          py -= tip > 0.9 ? th * 0.12 : -th * 0.05;
-        }
-        p.setXYZ(k, x + px, yb + py, z + pz);
-        const up = py / th;
-        _c.set(0x3a585c).lerp(new THREE.Color(tint), Math.min(1, up * 0.8 + 0.15 + t * 0.25));
-        if (px < -tr * 0.3) _c.lerp(new THREE.Color(0x9cb8b6), 0.18);
-        col[k * 3] = _c.r; col[k * 3 + 1] = _c.g; col[k * 3 + 2] = _c.b;
-      }
-      g.computeVertexNormals();
-      g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-      batch.add(g, { color: null, mat: core });
+      const t = i / (tiers - 1);
+      const rad = (2.15 * (1 - t * 0.80) + 0.18) * s;
+      const ry = Math.max(0.55 * s, (1.05 - t * 0.45) * s);
+      const cy = y0 + h * (0.19 + t * 0.74);
+      clumps.push({ x: x + rng.range(-0.08, 0.08), y: cy, z: z + rng.range(-0.08, 0.08), rx: rad, ry, rz: rad });
     }
+    // Pointed spire tip
+    clumps.push({ x, y: y0 + h * 0.96, z, rx: 0.34 * s, ry: 0.65 * s, rz: 0.34 * s });
+    canopy(batch, rng, clumps, colors, { kind: 'spruce', size: 1.15 * s, density: 2.05, shell: [0.76, 1.08], core: 0.54 });
     return { r: 0.3 * s, h };
   }
 

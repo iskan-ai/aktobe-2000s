@@ -340,6 +340,14 @@ export function createTraffic(game) {
     // a walker overhead (on a footbridge or a porch roof) is not in the road
     const wp = game.player.pos;
     if (!game.controller && wp.y < v.collider.top) test(wp.x, wp.z, 0.45, 0.3, 0);
+    // Yield smoothly to pedestrians crossing the road ahead of the vehicle
+    if (game.pedestrians && v.v < 11) {
+      const checkX = v.x + fx * (v.len / 2 + 3.2), checkZ = v.z + fz * (v.len / 2 + 3.2);
+      if (game.pedestrians.crossingNear(checkX, checkZ, 2.4)) {
+        const gap = 2.2;
+        if (!best || gap < best.gap) best = { gap, v: 0 };
+      }
+    }
     return best;
   }
 
@@ -519,6 +527,9 @@ export function createTraffic(game) {
     v.dwell = st ? rng.range(6, 10) : 5;
     v.atStop = st;
     game.audio.play('door', { pos: { x: v.x, y: 1.5, z: v.z }, volume: 0.9 });
+    if (v.kind === 'bus' || v.kind === 'trolleybus') {
+      game.audio.play('airBrake', { pos: { x: v.x, y: 0.8, z: v.z }, volume: 0.65 });
+    }
     game.transit?.onArrive?.(v, st);
     return true;
   }
@@ -619,6 +630,15 @@ export function createTraffic(game) {
     const c = v.collider;
     c.cx = v.x; c.cz = v.z;
     c.cos = Math.cos(v.heading); c.sin = Math.sin(v.heading);
+
+    // Trolleybus overhead wire sparks at junctions / wire frogs!
+    if (v.kind === 'trolleybus' && v.v > 2.5 && lampsSeen) {
+      v.sparkT = (v.sparkT ?? 3) - dt;
+      if (v.sparkT <= 0) {
+        v.sparkT = 4.5 + Math.random() * 9;
+        game.audio.play('trolleySpark', { pos: { x: v.x, y: 5.8, z: v.z }, volume: 0.75 });
+      }
+    }
   }
 
   /* ------------------------------------------------------------ population */
